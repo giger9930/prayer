@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>반응형 기도 제목 쌓기</title>
+    <style>
+        /* 기본 리셋 및 레이아웃 */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Apple SD Gothic Neo', sans-serif;
+            background-color: #1a1a1a;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            overflow-y: auto; 
+        }
+
+        /* 헤더 영역 */
+        header {
+            text-align: center;
+            padding: 15px 0;
+            background: #2d2d2d;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-bottom: 2px solid #444;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        /* 테트리스 스테이지 영역 (높이 고정) */
+        #stage-container {
+            position: relative;
+            background: #111;
+            overflow: hidden;
+            border-bottom: 2px solid #444;
+            width: 100%;
+            max-width: 600px;
+            height: 60vh; /* 화면 높이의 60%를 스테이지로 고정 */
+            margin: 0 auto;
+            border-left: 1px solid #333;
+            border-right: 1px solid #333;
+        }
+
+        /* 이름 블록 스타일 */
+        .name-block {
+            position: absolute;
+            background: #3498db;
+            color: white;
+            padding: 2vw 3vw;
+            border-radius: 6px;
+            font-size: clamp(0.8rem, 3.5vw, 1rem);
+            font-weight: bold;
+            box-shadow: inset -3px -3px 0px rgba(0,0,0,0.2), inset 3px 3px 0px rgba(255,255,255,0.3);
+            border: 1px solid rgba(0,0,0,0.1);
+            white-space: nowrap;
+            user-select: none;
+            will-change: transform, top, left;
+            cursor: pointer;
+            opacity: 0;
+            transition: transform 0.2s ease;
+        }
+
+        .name-block:hover {
+            transform: scale(1.05);
+            z-index: 5;
+        }
+
+        /* 기도 제목 툴팁 (말풍선) */
+        .name-block::after {
+            content: attr(data-prayer);
+            position: absolute;
+            bottom: 130%;
+            left: 50%;
+            transform: translateX(-50%) scale(0.8);
+            background: rgba(0, 0, 0, 0.95);
+            color: #fff;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: normal;
+            white-space: nowrap;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            border: 1px solid #555;
+            pointer-events: none;
+            opacity: 0;
+            transition: all 0.2s ease;
+            z-index: 99;
+        }
+
+        .name-block:hover::after {
+            opacity: 1;
+            transform: translateX(-50%) scale(1);
+        }
+
+        /* 하단 입력 폼 영역 */
+        .input-container {
+            background: #2d2d2d;
+            padding: 20px;
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+            border-bottom: 1px solid #444;
+        }
+
+        .form-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        input[type="text"] {
+            background: #444;
+            border: 1px solid #555;
+            color: white;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 1rem;
+            flex: 1;
+            min-width: 0;
+        }
+
+        input[type="text"]:focus {
+            outline: 2px solid #3498db;
+        }
+
+        #input-name { flex: 0.3; }
+        #input-prayer { flex: 0.7; }
+
+        button {
+            width: 100%;
+            background: #2ecc71;
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:active {
+            background: #27ae60;
+        }
+
+        /* 기도제목 그리드 리스트 영역 */
+        .list-container {
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 25px 20px 50px 20px;
+            background: #1e1e1e;
+            flex: 1;
+        }
+
+        .list-title {
+            font-size: 1.1rem;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #aaa;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        /* 2열 구조의 그리드 레이아웃 */
+        .prayer-grid {
+            display: grid;
+            grid-template-columns: 1fr; /* 한 줄을 통째로 사용 */
+            gap: 14px;                  /* 카드 사이의 위아래 간격 */
+        }
+
+        /* 그리드 내 개별 카드 스타일 */
+        .prayer-card {
+            background: #2b2b2b;
+            border: 1px solid #3d3d3d;
+            border-radius: 8px;
+            padding: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .card-name {
+            font-size: 0.9rem;
+            font-weight: bold;
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            width: max-content;
+        }
+
+        .card-prayer {
+            font-size: 0.9rem;
+            color: #ddd;
+            line-height: 1.4;
+            word-break: break-all;
+        }
+
+        @media (min-width: 600px) {
+            .name-block {
+                padding: 8px 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>🙏 기도 제목 쌓기</header>
+
+    <!-- 1. 블록이 쌓이는 공간 -->
+    <div id="stage-container"></div>
+
+    <!-- 2. 입력 창 -->
+    <div class="input-container">
+        <form id="prayer-form" onsubmit="handleSubmit(event)">
+            <div class="form-group">
+                <input type="text" id="input-name" placeholder="이름" required maxlength="5">
+                <input type="text" id="input-prayer" placeholder="기도제목을 입력하세요" required>
+            </div>
+            <button type="submit">기도 제목 올리기</button>
+        </form>
+    </div>
+
+    <!-- 3. 전체 기도제목 그리드 목록 조회 영역 -->
+    <div class="list-container">
+        <div class="list-title">📋 모아진 기도 목록</div>
+        <div class="prayer-grid" id="prayer-grid">
+            <!-- 자바스크립트에서 카드가 동적으로 추가됩니다 -->
+        </div>
+    </div>
+
+    <script>
+        // 상대 경로 지정 (화면을 서빙하는 서버의 /api/prayers 주소와 통신)
+        const API_URL = '/api/prayers';
+
+        // 10분마다 자동 새로고침
+        setTimeout(() => { location.reload(); }, 10 * 60 * 1000);
+
+        const stage = document.getElementById('stage-container');
+        const gridContainer = document.getElementById('prayer-grid');
+        const colors = ['#3498db', '#e74c3c', '#f1c40f', '#9b59b6', '#1abc9c', '#e67e22'];
+        
+        const laneCount = 5;
+        let laneHeights = new Array(laneCount).fill(0);
+        let blocksData = [];
+
+        // 페이지 로드 시 DB 데이터 조회
+        window.onload = async () => {
+            try {
+                const response = await fetch(API_URL);
+                const prayers = await response.json();
+                
+                prayers.forEach((data, index) => {
+                    // 1. 테트리스 블록 생성
+                    setTimeout(() => { createBlock(data.name, data.prayer); }, index * 300);
+                    // 2. 하단 그리드 목록 추가
+                    addGridCard(data.name, data.prayer);
+                });
+            } catch (error) {
+                console.error('데이터를 불러오는 중 오류 발생:', error);
+            }
+        };
+
+        // 리사이즈 핸들러
+        let resizeTimeout;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(() => { repositionAllBlocks(); }, 150);
+        });
+
+        // 폼 제출 핸들러
+        async function handleSubmit(event) {
+            event.preventDefault();
+            const nameInput = document.getElementById('input-name');
+            const prayerInput = document.getElementById('input-prayer');
+
+            const name = nameInput.value.trim();
+            const prayer = prayerInput.value.trim();
+
+            if (!name || !prayer) return;
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, prayer })
+                });
+
+                if (response.ok) {
+                    createBlock(name, prayer); // 블록 떨어뜨리기
+                    addGridCard(name, prayer, true); // 그리드 목록 최상단에 추가
+                    
+                    nameInput.value = '';
+                    prayerInput.value = '';
+                } else {
+                    alert('저장에 실패했습니다.');
+                }
+            } catch (error) {
+                console.error('서버 통신 오류:', error);
+                alert('서버와 통신할 수 없습니다.');
+            }
+        }
+
+        // 테트리스 블록 생성 로직
+        function createBlock(name, prayer) {
+            const block = document.createElement('div');
+            block.classList.add('name-block');
+            block.innerText = name;
+            block.setAttribute('data-prayer', prayer);
+
+            const randomColor = colors[Math.floor(Math.random() * colors.length)];
+            block.style.backgroundColor = randomColor;
+
+            stage.appendChild(block);
+
+            const laneIndex = Math.floor(Math.random() * laneCount);
+            const blockInfo = { element: block, name, prayer, laneIndex };
+            blocksData.push(blockInfo);
+
+            requestAnimationFrame(() => {
+                animateBlock(blockInfo, true);
+            });
+        }
+
+        function animateBlock(blockInfo, isNew = false) {
+            const { element, laneIndex } = blockInfo;
+            
+            const blockWidth = element.offsetWidth;
+            const blockHeight = element.offsetHeight;
+            const stageWidth = stage.offsetWidth;
+            const stageHeight = stage.offsetHeight;
+            const laneWidth = stageWidth / laneCount;
+            let leftPosition = (laneWidth * laneIndex) + (laneWidth / 2) - (blockWidth / 2);
+
+            if (leftPosition < 5) leftPosition = 5;
+            if (leftPosition + blockWidth > stageWidth - 5) leftPosition = stageWidth - blockWidth - 5;
+
+            const currentFloor = laneHeights[laneIndex];
+            const targetTop = stageHeight - blockHeight - currentFloor - 10;
+
+            if (targetTop < 60) {
+                resetStage();
+                return;
+            }
+
+            laneHeights[laneIndex] += (blockHeight + 8);
+
+            element.style.left = `${leftPosition}px`;
+        element.style.opacity = '1';
+
+            if (isNew) {
+            element.style.top = `-${blockHeight}px`;
+            element.animate([
+                { top: `-${blockHeight}px`, animationTimingFunction: 'ease-in' },
+                { top: `${targetTop}px` }
+            ], {
+                duration: 450,
+                fill: 'forwards'
+            });
+        } else {
+            element.style.top = `${targetTop}px`;
+        }
+    }
+
+    function addGridCard(name, prayer, isNew = false) {
+        const card = document.createElement('div');
+        card.classList.add('prayer-card');
+
+        const randomColor = colors[Math.floor(Math.random() * colors.length)];
+
+        card.innerHTML = `
+            <span class="card-name" style="background-color: ${randomColor}; color: white;">${name}</span>
+            <p class="card-prayer">${prayer}</p>
+        `;
+
+        // ★ 이 조건문 영역이 아래와 같이 완전히 작성되어 있는지 확인해 주세요.
+        if (isNew) {
+            // 사용자가 방금 새로 쓴 기도는 목록의 맨 위(첫 번째)에 추가
+            gridContainer.insertBefore(card, gridContainer.firstChild);
+        } else {
+            // 과거에 등록되어 있던 기존 기도는 목록의 맨 아래에 순서대로 추가
+            gridContainer.appendChild(card); 
+        }
+    }
+
+    function repositionAllBlocks() {
+        laneHeights.fill(0);blocksData.forEach(blockInfo => { animateBlock(blockInfo, false); });
+    }
+    
+    function resetStage() {
+        laneHeights.fill(0);stage.innerHTML = '';blocksData = [];
+    }
+
+    </script>
+</body>
+</html>
